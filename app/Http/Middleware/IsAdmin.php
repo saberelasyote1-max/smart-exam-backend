@@ -10,9 +10,10 @@ class IsAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->user() || $request->user()->role !== 'admin') {
+        if (!$request->user() || $request->user()->role !== 'admin') {
             return response()->json([
-                'message' => 'غير مصرح لك بالقيام بهذا الإجراء. هذه الصلاحية للدكتور فقط.',
+                'status' => false,
+                'message' => 'غير مصرح لك بالوصول، هذه الصلاحية للدكتور / الأدمن فقط.'
             ], 403);
         }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Api\ExamController;
 use Illuminate\Support\Facades\Route;
 
 // مسارات عامة
@@ -14,7 +15,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 
-    Route::middleware('admin')->group(function () {
-        // مسارات الدكتور (Admin) هتتحط هنا بعد الدمج
+    // مسارات الطالب
+    Route::prefix('exam')->group(function () {
+        Route::get('/subjects', [ExamController::class, 'availableSubjects']);
+        Route::get('/start/{subjectId}', [ExamController::class, 'start']);
+        Route::post('/submit/{subjectId}', [ExamController::class, 'submit']);
+    });
+
+    Route::get('/results/my-results', [ExamController::class, 'myResults']);
+
+    // مسارات الدكتور / الأدمن
+    Route::middleware('admin')->prefix('results')->group(function () {
+        Route::get('/all', [ExamController::class, 'allResults']);
+        Route::delete('/reset', [ExamController::class, 'resetAttempt']);
     });
 });
