@@ -30,10 +30,7 @@ class AiQuizController extends Controller
         // 3. صياغة الأمر (Prompt) للذكاء الاصطناعي
         $prompt = "Analyze this exam/quiz image carefully. Extract all multiple-choice questions and their options exactly as written (whether in Arabic or English). Solve each question automatically and mark the single correct option with is_correct: true (and all other options as false). If a question has fewer or more than 4 options, extract them accurately.";
 
-        // 4. إرسال الطلب إلى Gemini API مع إجباره على إرجاع JSON منظم (Structured Output)
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}";
-
-        $response = Http::timeout(60)->post($url, [
+        $payload = [
             'contents' => [
                 [
                     'parts' => [
@@ -77,13 +74,38 @@ class AiQuizController extends Controller
                     'required' => ['questions'],
                 ],
             ],
-        ]);
+        ];
+
+        // 4. إرسال الطلب مع إجبار Guzzle على IPv4 لتجنب تعليق الشبكة على ويندوز
+        $models = ['gemini-4-hydrogen', 'gemini-3.8-flash-lite', 'gemini-3.8-flash'];
+        $response = null;
+        $lastError = null;
+
+        foreach ($models as $model) {
+            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
+
+            try {
+                $response = Http::withOptions([
+                    'force_ip_resolve' => 'v4',
+                ])
+                ->connectTimeout(10)
+                ->timeout(30)
+                ->post($url, $payload);
+
+                if ($response->successful()) {
+                    break;
+                }
+            } catch (\Exception $e) {
+                $lastError = $e->getMessage();
+                continue;
+            }
+        }
 
         // 5. التعامل مع أخطاء الاتصال بـ Gemini
-        if ($response->failed()) {
+        if (! $response || $response->failed()) {
             return response()->json([
                 'message' => 'Failed to process image with Gemini AI.',
-                'error' => $response->json('error.message') ?? $response->body(),
+                'error' => $response?->json('error.message') ?? $response?->body() ?? $lastError ?? 'Unknown error',
             ], 502);
         }
 
