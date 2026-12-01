@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Api\ExamController;
+use App\Http\Controllers\AiQuizController;
 use Illuminate\Support\Facades\Route;
 
 // مسارات عامة
@@ -25,8 +26,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/results/my-results', [ExamController::class, 'myResults']);
 
     // مسارات الدكتور / الأدمن
-    Route::middleware('admin')->prefix('results')->group(function () {
-        Route::get('/all', [ExamController::class, 'allResults']);
-        Route::delete('/reset', [ExamController::class, 'resetAttempt']);
+    Route::middleware('admin')->group(function () {
+        Route::prefix('results')->group(function () {
+            Route::get('/all', [ExamController::class, 'allResults']);
+            Route::delete('/reset', [ExamController::class, 'resetAttempt']);
+        });
+
+        Route::post('/ai/generate-quiz', [AiQuizController::class, 'extractFromImage']);
     });
 });
