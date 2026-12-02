@@ -80,7 +80,7 @@ class SubjectController extends Controller
             'exam_questions_count' => $validated['exam_questions_count'] ?? 10,
         ]);
 
-        $subject->load('department:id,name,code');
+        $subject->load('department:id,name,code')->loadCount('questions');
 
         return response()->json([
             'message' => 'Subject created successfully.',
@@ -103,7 +103,7 @@ class SubjectController extends Controller
     // 4. تعديل إعدادات مادة (اسمها، قسمها، سنتها، مدة الامتحان، أو عدد الأسئلة)
     public function update(Request $request, $id)
     {
-        $subject = Subject::findOrFail($id);
+        $subject = Subject::withCount('questions')->findOrFail($id);
 
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
@@ -113,8 +113,17 @@ class SubjectController extends Controller
             'exam_questions_count' => 'sometimes|required|integer|min:1|max:200',
         ]);
 
+        if (isset($validated['exam_questions_count'])) {
+            $availableQuestions = $subject->questions_count;
+            if ($validated['exam_questions_count'] > $availableQuestions) {
+                return response()->json([
+                    'message' => "Cannot set exam questions count ({$validated['exam_questions_count']}) higher than available questions in the question bank ({$availableQuestions}).",
+                ], 422);
+            }
+        }
+
         $subject->update($validated);
-        $subject->load('department:id,name,code');
+        $subject->load('department:id,name,code')->loadCount('questions');
 
         return response()->json([
             'message' => 'Subject updated successfully.',

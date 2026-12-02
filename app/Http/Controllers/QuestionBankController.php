@@ -14,7 +14,7 @@ class QuestionBankController extends Controller
     {
         $subject = Subject::findOrFail($subjectId);
 
-        $query = $subject->questions()->with('options')->latest();
+        $query = $subject->questions()->with('options')->orderBy('id', 'asc');
 
         if ($request->filled('difficulty') && in_array($request->difficulty, ['easy', 'medium', 'hard'])) {
             $query->where('difficulty', $request->difficulty);

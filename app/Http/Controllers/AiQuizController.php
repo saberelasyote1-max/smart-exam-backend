@@ -77,9 +77,10 @@ class AiQuizController extends Controller
         ];
 
         // 4. إرسال الطلب مع إجبار Guzzle على IPv4 لتجنب تعليق الشبكة على ويندوز
-        $models = ['gemini-4-hydrogen', 'gemini-3.8-flash-lite', 'gemini-3.8-flash'];
-        $response = null;
-        $lastError = null;
+        //$models = ['gemini-4-hydrogen', 'gemini-3.8-flash-lite', 'gemini-3.8-flash'];
+        $models = ['gemini-3.5-flash-lite'];
+        $successfulResponse = null;
+        $details = [];
 
         foreach ($models as $model) {
             $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
@@ -93,24 +94,29 @@ class AiQuizController extends Controller
                 ->post($url, $payload);
 
                 if ($response->successful()) {
+                    $successfulResponse = $response;
                     break;
                 }
+
+                $details[$model] = [
+                    'status' => $response->status(),
+                    'error' => $response->json('error.message') ?? $response->body(),
+                ];
             } catch (\Exception $e) {
-                $lastError = $e->getMessage();
-                continue;
+                $details[$model] = [
+                    'exception' => $e->getMessage(),
+                ];
             }
         }
 
-        // 5. التعامل مع أخطاء الاتصال بـ Gemini
-        if (! $response || $response->failed()) {
+        if (! $successfulResponse) {
             return response()->json([
                 'message' => 'Failed to process image with Gemini AI.',
-                'error' => $response?->json('error.message') ?? $response?->body() ?? $lastError ?? 'Unknown error',
+                'details' => $details,
             ], 502);
         }
 
-        // 6. استخراج الـ JSON النظيف وإرجاعه للدكتور للمراجعة قبل الحفظ
-        $rawText = $response->json('candidates.0.content.parts.0.text');
+        $rawText = $successfulResponse->json('candidates.0.content.parts.0.text');
         $parsedData = json_decode($rawText, true);
 
         if (! $parsedData || ! isset($parsedData['questions'])) {
