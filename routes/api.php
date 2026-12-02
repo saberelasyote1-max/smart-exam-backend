@@ -80,13 +80,18 @@ Route::middleware('auth:sanctum')->group(function () {
 
 // Temporary route to import local SQL dump once, then remove immediately
 Route::get('/import-db-once', function () {
-    $path = storage_path('app/smart_exam_db.sql');
+    try {
+        $path = storage_path('app/smart_exam_db.sql');
+        if (!file_exists($path)) {
+            return response()->json(['error' => 'SQL file not found'], 404);
+        }
 
-    if (!file_exists($path)) {
-        return response()->json(['error' => 'SQL file not found'], 404);
+        \Illuminate\Support\Facades\DB::unprepared(file_get_contents($path));
+
+        return response()->json(['status' => 'Imported successfully']);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'error' => $e->getMessage()
+        ], 500);
     }
-
-    \Illuminate\Support\Facades\DB::unprepared(file_get_contents($path));
-
-    return response()->json(['status' => 'Imported successfully']);
 });
